@@ -87,7 +87,6 @@ def quotes(keys):
     for i in range(0,len(keys),10):
         batch=keys[i:i+10]
         try:
-            get("https://mis.twse.com.tw/stock/index.jsp")
             r=S.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp",params={"ex_ch":"|".join(f"{m}_{c}.tw" for m,c in batch),"json":"1","delay":"0","_":str(int(time.time()*1000))},headers={"Referer":"https://mis.twse.com.tw/stock/index.jsp","Accept":"application/json"},timeout=20)
             r.raise_for_status()
             payload=r.json()
@@ -98,7 +97,7 @@ def quotes(keys):
                 price=number(q.get("z")); prev=number(q.get("y"))
                 if (q.get("ex"),q.get("c")) in batch and q.get("d")==today and re.fullmatch(r"\d{2}:\d{2}:\d{2}",str(q.get("t",""))) and price is not None and price>0 and prev is not None and prev>0:
                     out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS","previous_close":prev}
-        except Exception as e: print("MIS",e)
+        except Exception as e: print("MIS API request failed:",type(e).__name__,str(e)[:350])
     return out
 def resolve(name, directory_map):
     key=directory_map.get(normalize(name))
