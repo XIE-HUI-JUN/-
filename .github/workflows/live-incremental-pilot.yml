@@ -32,7 +32,7 @@ jobs:
           print("Funds",len(funds),"unique names",len(names),"unresolved",[n for n in names if not keys[n]],flush=True)
           num=r"[+-]?\d[\d,]*(?:\.\d+)?"
           quote_pattern=re.compile(r"^("+num+r")\s+("+num+r")\s*\(\s*("+num+r")\s*%\s*\)$")
-valid={};fresh=set();failures={}; records={}; blocked=False
+          valid={};fresh=set();failures={}; records={}; blocked=False
           started=time.monotonic()
           tmp=tempfile.TemporaryDirectory()
           store_path=Path(tmp.name)/'quotes.json'
