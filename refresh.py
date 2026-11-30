@@ -1,5 +1,5 @@
 """Refresh dashboard. Only use authorized data sources; never fabricate missing prices."""
-import json, re, math, os
+import json, re, math, os, csv, io, time
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -20,7 +20,7 @@ def number(v):
         x=float(str(v).replace(",","").replace("%","").strip())
         return x if math.isfinite(x) else None
     except (ValueError,TypeError): return None
-def normalize(v): return re.sub(r"\s+","",str(v)).rstrip("*＊")
+def normalize(v): return re.sub(r"\s+","",str(v)).rstrip("*＊").replace("臺","台")
 def directory():
     out={}
     for market,url,name,code in [
@@ -32,7 +32,17 @@ def directory():
                     out[normalize(row[name])]=(market,str(row[code]))
                     out[str(row[code])]=(market,str(row[code]))
         except Exception as e: print("Directory",market,e)
-    # Known aliases are resolved through the exchange directory, not guessed market codes.
+    # Official CSV fallback if the issuer directory is unavailable.
+    for market,suffix in [("tse","L"),("otc","O")]:
+        if any(v[0]==market for v in out.values()): continue
+        try:
+            raw=get(f"https://mopsfin.twse.com.tw/opendata/t187ap03_{suffix}.csv").content.decode("utf-8-sig")
+            for row in csv.DictReader(io.StringIO(raw)):
+                name=row.get("公司簡稱"); code=row.get("公司代號")
+                if name and code:
+                    out[normalize(name)]=(market,code.strip()); out[code.strip()]=(market,code.strip())
+        except Exception as e: print("Directory CSV",market,type(e).__name__,str(e)[:240])
+    print("Directory counts:", {m:len({v for v in out.values() if v[0]==m}) for m in ("tse","otc")})
     return out
 def holdings(url):
     if not url or not os.environ.get("ENABLE_MONEYDJ")=="1":
@@ -73,13 +83,18 @@ def parse_holdings(soup):
 def quotes(keys):
     out={}
     today=datetime.now(TZ).strftime("%Y%m%d")
-    for i in range(0,len(keys),30):
-        batch=keys[i:i+30]
+    print("Requested quote symbols:",keys,"Taipei date:",today)
+    for i in range(0,len(keys),10):
+        batch=keys[i:i+10]
         try:
             get("https://mis.twse.com.tw/stock/index.jsp")
-            r=S.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp",params={"ex_ch":"|".join(f"{m}_{c}.tw" for m,c in batch),"json":"1","delay":"0"},timeout=20)
+            r=S.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp",params={"ex_ch":"|".join(f"{m}_{c}.tw" for m,c in batch),"json":"1","delay":"0","_":str(int(time.time()*1000))},headers={"Referer":"https://mis.twse.com.tw/stock/index.jsp","Accept":"application/json"},timeout=20)
             r.raise_for_status()
-            for q in r.json().get("msgArray",[]):
+            payload=r.json()
+            rows=payload.get("msgArray") or []
+            print("MIS response",r.status_code,"rtcode",payload.get("rtcode"),"rows",len(rows))
+            for q in rows:
+                print("MIS row",{k:q.get(k) for k in ("ex","c","d","t","z","y")})
                 price=number(q.get("z")); prev=number(q.get("y"))
                 if (q.get("ex"),q.get("c")) in batch and q.get("d")==today and re.fullmatch(r"\d{2}:\d{2}:\d{2}",str(q.get("t",""))) and price is not None and price>0 and prev is not None and prev>0:
                     out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS","previous_close":prev}
@@ -115,6 +130,9 @@ def main():
     for c in config:
         f=old.get(c["name"],{"name":c["name"],"holdings":[]})
         try:
+            if os.environ.get("ENABLE_MONEYDJ")!="1":
+                funds.append(f)
+                continue
             hs,month=holdings(c.get("url"))
             if not f.get("month") or month>f["month"] or (month==f["month"] and len(hs)>=len(f.get("holdings",[]))):
                 f.update(holdings=hs,month=month,holdings_source=c.get("url"),warning=None)
@@ -126,7 +144,9 @@ def main():
         funds=[f for f in funds if f["name"] in {"元大店頭","元大台灣高股息優質龍頭","安聯台灣科技"}]
     dm=directory()
     keys=sorted({key for f in funds for h in f.get("holdings",[]) if (key:=resolve(h["name"],dm)) is not None})
+    print("Unresolved names:", sorted({h["name"] for f in funds for h in f.get("holdings",[]) if resolve(h["name"],dm) is None}))
     q=quotes(keys)
+    print("Validated quotes:",len(q),"/",len(keys))
     data={"generated_at":datetime.now(TZ).isoformat(timespec="seconds"),"funds":[summarize(f,dm,q) for f in funds]}
     if args.pilot:
         print(json.dumps(data,ensure_ascii=False,indent=2))
