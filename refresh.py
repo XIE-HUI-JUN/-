@@ -80,7 +80,7 @@ def parse_holdings(soup):
     months={f"{y}-{int(m):02d}" for y,m in dates if 1<=int(m)<=12}
     if len(months)!=1: raise ValueError("無法確認持股月份，保留舊資料")
     return candidates[0],months.pop()
-def quotes(keys):
+def quote_sample(keys):
     out={}
     today=datetime.now(TZ).strftime("%Y%m%d")
     print("Requested quote symbols:",keys,"Taipei date:",today)
@@ -99,6 +99,20 @@ def quotes(keys):
                     out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS","previous_close":prev}
         except Exception as e: print("MIS API request failed:",type(e).__name__,str(e)[:350])
     return out
+def quotes(keys):
+    # Bounded sampling; never substitute order-book prices for trades.
+    out={}
+    deadline=time.monotonic()+65
+    for attempt in range(4):
+        missing=[key for key in keys if key not in out]
+        if not missing or (attempt and time.monotonic()>=deadline): break
+        sample=quote_sample(missing)
+        out.update(sample)
+        print("Sampling attempt",attempt+1,"valid",len(out),"/",len(keys),flush=True)
+        if len(out)==len(keys) or attempt==3 or time.monotonic()+8>=deadline: break
+        time.sleep(8)
+    return out
+
 def resolve(name, directory_map):
     key=directory_map.get(normalize(name))
     if key is None:
@@ -149,7 +163,7 @@ def main():
     data={"generated_at":datetime.now(TZ).isoformat(timespec="seconds"),"funds":[summarize(f,dm,q) for f in funds]}
     if args.pilot:
         print(json.dumps(data,ensure_ascii=False,indent=2))
-        if not q: raise SystemExit("No verified same-day quotes obtained")
+        if len(q)!=len(keys) or not keys: raise SystemExit(f"Quote pilot incomplete: {len(q)}/{len(keys)} valid quotes")
         return
     temp=path.with_suffix(".tmp");temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8");temp.replace(path)
 if __name__=="__main__":main()
