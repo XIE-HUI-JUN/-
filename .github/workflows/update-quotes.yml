@@ -81,16 +81,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Determine whether holdings need checking
+        id: holdings
+        env:
+          ENABLE_MONEYDJ: ${{ vars.ENABLE_MONEYDJ }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from pathlib import Path
+          d=json.loads(Path("data/snapshot.json").read_text())
+          needed=os.environ.get("ENABLE_MONEYDJ")=="1" and d.get("holdings_check",{}).get("day")!=datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("needed="+str(needed).lower()+"\n")
+          PY
       - uses: actions/setup-python@v5
-        if: vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
+        if: (steps.holdings.outputs.needed == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'update' || inputs.mode == 'check_holdings')))) || (vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update')))
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install common dependencies
+        if: (steps.holdings.outputs.needed == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'update' || inputs.mode == 'check_holdings')))) || (vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update')))
+        run: pip install -r requirements.txt
       - name: Check monthly holdings
-        if: vars.ENABLE_MONEYDJ == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'update' || inputs.mode == 'check_holdings')))
+        if: steps.holdings.outputs.needed == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'update' || inputs.mode == 'check_holdings')))
         env:
           ENABLE_MONEYDJ: '1'
         run: |
-          python -m pip install -r requirements.txt
           python check_holdings.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -105,13 +123,24 @@ jobs:
         env:
           ENABLE_QUOTE_PUBLICATION: '1'
         run: |
-          pip install -r requirements.txt
           if python close_quotes.py; then echo 'complete=true' >> "$GITHUB_OUTPUT"; else echo 'complete=false' >> "$GITHUB_OUTPUT"; fi
       - name: Install quote dependencies
         if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         run: |
-          pip install -r requirements.txt playwright
-          python -m playwright install --with-deps chromium
+          pip install playwright==1.56.0
+      - name: Restore browser cache
+        if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
+        id: browser-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-1.56.0
+      - name: Install Chromium when not cached
+        if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update')) && steps.browser-cache.outputs.cache-hit != 'true'
+        run: python -m playwright install chromium
+      - name: Install required Chromium system libraries
+        if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
+        run: python -m playwright install-deps chromium
       - name: Collect authorized quotes
         if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         env:
