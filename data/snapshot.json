@@ -165,11 +165,84 @@
     },
     {
       "name": "新光大三通",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "台積電",
+          "weight": 8.08,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "大量",
+          "weight": 7.33,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "景碩",
+          "weight": 6.91,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "旺矽",
+          "weight": 6.49,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "創意",
+          "weight": 6.23,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 5.87,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "力積電",
+          "weight": 4.94,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "華邦電",
+          "weight": 4.02,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "光頡",
+          "weight": 3.75,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台達電",
+          "weight": 3.66,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 57.28,
+      "warning": "2026/10/31 持股；行情尚未串接。來源現名：台新大三通基金。",
+      "month": "2026-10",
+      "holdings_source": "https://landbank.moneydj.com/w/wr/wr04.djhtm?a=ACTS18-C813"
     },
     {
       "name": "安聯台灣大壩",
@@ -224,14 +297,14 @@
           "contribution": null
         },
         {
-          "name": "景碩",
+          "name": "大立光",
           "weight": 3.71,
           "price": null,
           "change": null,
           "contribution": null
         },
         {
-          "name": "大立光",
+          "name": "景碩",
           "weight": 3.71,
           "price": null,
           "change": null,
@@ -248,9 +321,9 @@
       "contribution": null,
       "coverage": 0,
       "weight": 51.89,
-      "warning": "官方月報文字資料 2026-10；來源版本仍待複核，並非最新持股保證；行情尚未串接",
+      "warning": "2026/10/31 持股；行情尚未串接。",
       "month": "2026-10",
-      "holdings_source": "https://tw.allianzgi.com/documents/mDDO01"
+      "holdings_source": "https://newfund.tw.dbs.com/mobile/a4.aspx?a=ACDD01"
     },
     {
       "name": "安聯台灣科技",
@@ -410,105 +483,981 @@
       "contribution": null,
       "coverage": 0,
       "weight": 52.33,
-      "warning": "官方月報文字資料 2026-10；來源版本仍待複核，並非最新持股保證；行情尚未串接",
+      "warning": "2026/10/31 持股；行情尚未串接。",
       "month": "2026-10",
-      "holdings_source": "https://tw.allianzgi.com/-/media/allianzgi/ap/taiwan/documents/factsheet/series/2024/06/27/03/04/agi-mpu.pdf?hash=C777FFED6C573595C22E86ADF312D507&rev=f883b9e87a644dff8bf3423990536ac3"
+      "holdings_source": "https://m.moneydj.com/a4.aspx?a=ACDD19"
     },
     {
       "name": "富邦首選",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "欣興",
+          "weight": 8.05,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "高力",
+          "weight": 7.91,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯發科",
+          "weight": 7.71,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞",
+          "weight": 6.99,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 6.91,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 6.75,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "藥華藥",
+          "weight": 6.72,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "旺矽",
+          "weight": 6.66,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "川湖",
+          "weight": 6.33,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南電",
+          "weight": 6.25,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 70.28,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://sunnybank.moneydj.com/w/wr/wr04_ACJS25-6012.djhtm"
     },
     {
       "name": "富邦上選",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "創意",
+          "weight": 9.19,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 8.61,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南電",
+          "weight": 8.14,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "金像電",
+          "weight": 5.88,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 5.78,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 5.77,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 5.71,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞",
+          "weight": 5.43,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "景碩",
+          "weight": 5.25,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "富世達",
+          "weight": 5.16,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 64.92,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://b2bfundrwd.moneydj.com/w/wr/wr04.djhtm?a=ACJS03-ACJS03"
     },
     {
       "name": "富邦新台商",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "創意",
+          "weight": 8.88,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南電",
+          "weight": 7.24,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 6.44,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞",
+          "weight": 5.85,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 5.39,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 5.26,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "金像電",
+          "weight": 5.15,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 5.14,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "景碩",
+          "weight": 4.85,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "高力",
+          "weight": 4.74,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 58.94,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://tbb.moneydj.com/w/wr/wr04.djhtm?a=ACJS13-2009"
     },
     {
       "name": "野村優質",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "健策",
+          "weight": 11.9,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "川湖",
+          "weight": 11.01,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 8.01,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 7.88,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 7.53,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯發科",
+          "weight": 5.81,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "鴻勁",
+          "weight": 5.24,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台達電",
+          "weight": 4.14,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 3.89,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "金像電",
+          "weight": 3.68,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 69.09,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://mmafund.sinopac.com/w/wr/wr04.djhtm?a=ACIC01-CJ1"
     },
     {
       "name": "瀚亞高科技",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "奇鋐",
+          "weight": 7.19,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 7.05,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 6.84,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 6.79,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "緯創",
+          "weight": 6.19,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯發科",
+          "weight": 5.91,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "華新科",
+          "weight": 5.86,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台燿",
+          "weight": 5.42,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "光寶科",
+          "weight": 4.99,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯亞",
+          "weight": 4.66,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 60.9,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://kgilife.moneydj.com/w/wr/wr04.djhtm?a=ACCP03-TF45"
     },
     {
       "name": "統一全天候",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "欣興",
+          "weight": 9,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 8.37,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 7.79,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞",
+          "weight": 6.73,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 5,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "創意",
+          "weight": 4.9,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南電",
+          "weight": 4.71,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "國巨*",
+          "weight": 4.41,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "信驊",
+          "weight": 3.81,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台達電",
+          "weight": 3.5,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 58.22,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://wealth.esunbank.com/zh-tw/fund/fund-info?fundCode=1208"
     },
     {
       "name": "統一奔騰",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "台積電",
+          "weight": 9.69,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "健策",
+          "weight": 9.3,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 8.28,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 7.79,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 7.45,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯發科",
+          "weight": 7.21,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "旺矽",
+          "weight": 5.43,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "創意",
+          "weight": 4.78,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南電",
+          "weight": 4.32,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台燿",
+          "weight": 4.17,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 68.42,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://m.moneydj.com/a4.aspx?a=ACPS10"
     },
     {
       "name": "統一黑馬",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "創意",
+          "weight": 7.69,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 6.32,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 5.38,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 5.37,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南電",
+          "weight": 5.22,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "緯穎",
+          "weight": 4.81,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "景碩",
+          "weight": 4.65,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞",
+          "weight": 4.48,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "富世達",
+          "weight": 4.45,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 4.36,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 52.73,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://wmfund.entrust.com.tw/w/wr/wr04.djhtm?a=ACPS02-A07004"
     },
     {
       "name": "野村鴻運",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "健策",
+          "weight": 9.46,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 6.55,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 6.31,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 6.25,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "川湖",
+          "weight": 5.99,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯發科",
+          "weight": 5.54,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "奇鋐",
+          "weight": 5.36,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯亞",
+          "weight": 4.57,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "大立光",
+          "weight": 4.37,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "金像電",
+          "weight": 4.16,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 58.56,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://mmafund.sinopac.com/w/wr/wr04.djhtm?a=AC0001-K23"
     },
     {
       "name": "野村成長",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "健策",
+          "weight": 8.44,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "川湖",
+          "weight": 7.13,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 6.95,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "欣興",
+          "weight": 6.21,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 6.17,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "聯發科",
+          "weight": 5.27,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南電",
+          "weight": 4.48,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "旺矽",
+          "weight": 3.91,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "金像電",
+          "weight": 3.83,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "鴻勁",
+          "weight": 3.36,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 55.75,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://djinfo.cathaysec.com.tw/w/wr/wr04_ACIC04-.djhtm"
     },
     {
       "name": "野村高科技",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "聯茂",
+          "weight": 8.41,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞",
+          "weight": 7.28,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "川湖",
+          "weight": 5.65,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "禾伸堂",
+          "weight": 5.54,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "文曄",
+          "weight": 4.89,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "大立光",
+          "weight": 4.59,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞科",
+          "weight": 3.42,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "光聖",
+          "weight": 3.39,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 3.34,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 3.27,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 49.78,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://mmafund.sinopac.com/w/wr/wr04.djhtm?a=ACKH19-K09"
     },
     {
       "name": "野村e科技",
-      "holdings": [],
+      "holdings": [
+        {
+          "name": "聯茂",
+          "weight": 8.21,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞",
+          "weight": 7.07,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "川湖",
+          "weight": 5.65,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "禾伸堂",
+          "weight": 5.48,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "大立光",
+          "weight": 4.42,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "文曄",
+          "weight": 4.24,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台光電",
+          "weight": 4.2,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "南亞科",
+          "weight": 3.57,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "台積電",
+          "weight": 3.41,
+          "price": null,
+          "change": null,
+          "contribution": null
+        },
+        {
+          "name": "光聖",
+          "weight": 3.23,
+          "price": null,
+          "change": null,
+          "contribution": null
+        }
+      ],
       "contribution": null,
-      "coverage": null,
-      "weight": null,
-      "warning": "尚未取得經驗證的持股與行情"
+      "coverage": 0,
+      "weight": 49.48,
+      "warning": "2026/10/31 持股；行情尚未串接。",
+      "month": "2026-10",
+      "holdings_source": "https://newfund.tw.dbs.com/mobile/a4.aspx?a=ACIC06"
     }
   ]
 }
