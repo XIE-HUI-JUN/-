@@ -1,12 +1,12 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>台股基金監測中心</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#183047;font:15px system-ui,sans-serif}header{background:#12334a;color:white;padding:28px 20px}main{max-width:1100px;margin:auto;padding:18px}h1{margin:0 0 8px;font-size:26px}p{line-height:1.6}button,input,select{font:inherit;padding:10px;border:1px solid #bccbd5;border-radius:8px;background:white}button{cursor:pointer}section,details{background:white;border:1px solid #dce5eb;border-radius:12px;padding:14px;margin:12px 0}summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:center}small{color:#627789}header small{color:#d0e3f0}.up{color:#c62635}.down{color:#087b51}.muted{color:#718096}.num{font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px 4px;text-align:right;border-bottom:1px solid #e5eaf0}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto}.toolbar{display:flex;flex-wrap:wrap;gap:8px}.toolbar input{flex:1;min-width:120px}a{color:#146b94}#status{white-space:pre-wrap}.primary{background:#12334a;color:white;border-color:#12334a}.stale{color:#a16207}.fresh{color:#087b51}
-.toolbar{margin-top:16px}#tokenSetup{background:transparent;color:#627789;border-color:transparent}.help{border:0;padding:0;margin:8px 0 0;background:transparent;color:#627789;font-size:12px}.help summary{display:list-item;cursor:pointer}.help p{margin:8px 0 0}.primary:disabled{opacity:.65;cursor:wait}#status{display:block;line-height:1.8;font-size:14px}#updateStatus{font-size:13px;color:#526b7e;margin:8px 0}#updateStatus:empty{display:none}summary strong{font-size:19px;font-variant-numeric:tabular-nums}#funds details{padding:16px}@media(max-width:600px){main{padding:12px}.toolbar input,.toolbar select{flex:1 1 100%}.toolbar .primary{flex:1}#status{font-size:12px}summary strong{font-size:17px}}</style><header><h1>台股基金監測中心</h1><small>已揭露持股貢獻度｜研究工具</small></header><main><section><b id="status" role="status">載入中…</b><div class="toolbar"><input id="search" placeholder="搜尋基金"><select id="sort"><option value="desc">貢獻度由高到低</option><option value="asc">貢獻度由低到高</option><option value="name">基金名稱</option></select><button id="update" class="primary">立即更新行情</button><button id="tokenSetup">設定更新金鑰</button><button id="refresh">重新讀取</button></div><p id="updateStatus" role="status" aria-live="polite"></p><details class="help"><summary>計算與更新說明</summary><p>貢獻度＝持股權重 × 個股漲跌幅，非基金實際淨值。缺少行情不視為零，來源時間可能延遲。金鑰限 stock 專案 Actions 讀寫，僅保留本頁記憶體，重新載入即清除。</p></details></section><div id="funds"></div></main><script>
+.toolbar{margin-top:16px}#tokenSetup{background:transparent;color:#627789;border-color:transparent}.help{border:0;padding:0;margin:8px 0 0;background:transparent;color:#627789;font-size:12px}.help summary{display:list-item;cursor:pointer}.help p{margin:8px 0 0}.primary:disabled{opacity:.65;cursor:wait}#status{display:block;line-height:1.8;font-size:14px}#updateStatus{font-size:13px;color:#526b7e;margin:8px 0}#updateStatus:empty{display:none}summary strong{font-size:19px;font-variant-numeric:tabular-nums}#funds details{padding:16px}@media(max-width:600px){main{padding:12px}.toolbar input,.toolbar select{flex:1 1 100%}.toolbar .primary{flex:1}#status{font-size:12px}summary strong{font-size:17px}}</style><header><h1>台股基金監測中心</h1><small>已揭露持股貢獻度｜研究工具</small></header><main><section><b id="status" role="status">載入中…</b><div id="holdingsStatus" style="font-size:13px;color:#627789;margin-top:6px" role="status">持股檢查：讀取中</div><div class="toolbar"><input id="search" placeholder="搜尋基金"><select id="sort"><option value="desc">貢獻度由高到低</option><option value="asc">貢獻度由低到高</option><option value="name">基金名稱</option></select><button id="update" class="primary">立即更新行情</button><button id="tokenSetup">設定更新金鑰</button><button id="refresh">重新讀取</button></div><p id="updateStatus" role="status" aria-live="polite"></p><details class="help"><summary>計算與更新說明</summary><p>貢獻度＝持股權重 × 個股漲跌幅，非基金實際淨值。缺少行情不視為零，來源時間可能延遲。金鑰限 stock 專案 Actions 讀寫，僅保留本頁記憶體，重新載入即清除。</p></details></section><div id="funds"></div></main><script>
 const $=id=>document.getElementById(id);let state={funds:[]};let expanded=new Set();const el=(tag,txt,cls)=>{let x=document.createElement(tag);if(txt!==undefined)x.textContent=txt;if(cls)x.className=cls;return x};const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';const pct=v=>Number.isFinite(v)?(v>0?'+':'')+v.toFixed(2)+'%':'暫無行情';const cls=v=>v>0?'up':v<0?'down':'muted';
 function render(){let box=$('funds');box.replaceChildren();let list=state.funds.filter(f=>f.name.includes($('search').value));list.sort((a,b)=>{if($('sort').value==='name')return a.name.localeCompare(b.name,'zh-Hant');let x=a.contribution,y=b.contribution;if(x==null)return y==null?0:1;if(y==null)return -1;return $('sort').value==='asc'?x-y:y-x});for(let f of list){let d=el('details'),s=el('summary'),left=el('div');d.open=expanded.has(f.name);d.ontoggle=()=>{if(d.open)expanded.add(f.name);else expanded.delete(f.name)};left.append(el('b',f.name),el('br'),el('small','持股月份：'+(f.month||'待確認')+'｜有效行情 '+fmt(f.coverage,0)+'%｜120秒內 '+fmt(f.freshCoverage,0)+'%'));s.append(left,el('strong',pct(f.contribution)+(Number.isFinite(f.contribution)&&f.coverage<99.99?'（部分）':''),cls(f.contribution)));d.append(s,el('p','已揭露 '+(f.holdings||[]).length+' 檔｜合計權重 '+fmt(f.weight)+'%'+(f.warning?'｜'+f.warning:'')));let wrap=el('div',undefined,'scroll'),t=el('table'),head=el('tr');for(let h of ['股票','權重','股價','漲跌幅','貢獻度','行情時間','資料狀態'])head.append(el('th',h));t.append(head);for(let h of f.holdings||[]){let row=el('tr');for(let [v,c] of [[h.name+' '+(h.code||''),''],[fmt(h.weight)+'%',''],[fmt(h.price),''],[pct(h.change),cls(h.change)],[pct(h.contribution),cls(h.contribution)],[(h.quote_time||'—')+(h.source?' / '+h.source+(h.time_kind==='fixture'?'':h.time_kind==='page_update'?'（頁面更新）':'（來源時間）'):''),''],[ageLabel(h),h.age==null?'muted':h.age>120?'stale':'fresh']])row.append(el('td',v,c));t.append(row)}wrap.append(t);d.append(wrap);box.append(d)}}
 // Quote feed contract: same-day incremental snapshots, keyed by exchange:code.
 // No feed is published until permission and a hosting service are configured.
-const quoteKeys={"世界":"otc:5347","中美晶":"otc:5483","健策":"tse:3653","信驊":"otc:5274","光寶科":"tse:2301","光聖":"tse:6442","創意":"tse:3443","光頡":"otc:3624","力旺":"otc:3529","力積電":"tse:6770","南亞":"tse:1303","南亞科":"tse:2408","台光電":"tse:2383","南電":"tse:8046","台勝科":"tse:3532","台燿":"otc:6274","台達電":"tse:2308","台積電":"tse:2330","國巨*":"tse:2327","大立光":"tse:3008","奇鋐":"tse:3017","大量":"tse:3167","富世達":"tse:6805","川湖":"tse:2059","旺矽":"otc:6223","文曄":"tse:3036","欣興":"tse:3037","景碩":"tse:3189","玉晶光":"tse:3406","環球晶":"otc:6488","禾伸堂":"tse:3026","精測":"otc:6510","緯創":"tse:3231","緯穎":"tse:6669","聯發科":"tse:2454","聯亞":"otc:3081","聯茂":"tse:6213","聯電":"tse:2303","華新科":"tse:2492","臻鼎-KY":"tse:4958","藥華藥":"otc:6446","華邦電":"tse:2344","金像電":"tse:2368","貿聯-KY":"tse:3665","高力":"tse:8996","鴻勁":"tse:7769"};
-let base=null, cache={}, session=null, busy=false, feedState='尚未提供行情來源', lastRead=null;
+const legacyQuoteKeys={"世界":"otc:5347","中美晶":"otc:5483","健策":"tse:3653","信驊":"otc:5274","光寶科":"tse:2301","光聖":"tse:6442","創意":"tse:3443","光頡":"otc:3624","力旺":"otc:3529","力積電":"tse:6770","南亞":"tse:1303","南亞科":"tse:2408","台光電":"tse:2383","南電":"tse:8046","台勝科":"tse:3532","台燿":"otc:6274","台達電":"tse:2308","台積電":"tse:2330","國巨*":"tse:2327","大立光":"tse:3008","奇鋐":"tse:3017","大量":"tse:3167","富世達":"tse:6805","川湖":"tse:2059","旺矽":"otc:6223","文曄":"tse:3036","欣興":"tse:3037","景碩":"tse:3189","玉晶光":"tse:3406","環球晶":"otc:6488","禾伸堂":"tse:3026","精測":"otc:6510","緯創":"tse:3231","緯穎":"tse:6669","聯發科":"tse:2454","聯亞":"otc:3081","聯茂":"tse:6213","聯電":"tse:2303","華新科":"tse:2492","臻鼎-KY":"tse:4958","藥華藥":"otc:6446","華邦電":"tse:2344","金像電":"tse:2368","貿聯-KY":"tse:3665","高力":"tse:8996","鴻勁":"tse:7769"};
+let quoteKeys={...legacyQuoteKeys}, holdingsRead=0; let base=null, cache={}, session=null, busy=false, feedState='尚未提供行情來源', lastRead=null;
 const taipeiDay=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms);
 const dayKey=ms=>{const p=new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(ms);return ['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-')};
 const stampText=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
@@ -45,7 +45,21 @@ function ageLabel(h){if(h.age==null)return '缺少行情';return h.age<60?'1分�
 async function load(){
  if(busy)return;busy=true;
  try{
-   if(!base){const r=await fetch('data/snapshot.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('持股 HTTP '+r.status);base=await r.json()}
+   if(!base||Date.now()-holdingsRead>=60000){
+     try{
+       const r=await fetch('data/snapshot.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('持股 HTTP '+r.status);
+       const next=await r.json(), keys={};
+       if(!Array.isArray(next.funds)||next.funds.length!==18)throw Error('基金數量不符');
+       for(const f of next.funds)for(const h of f.holdings){
+         const key=h.key||legacyQuoteKeys[h.name];
+         if(typeof key==='string'&&/^(tse|otc):\d{4,6}$/.test(key))keys[h.name]=key;
+       }
+       quoteKeys=keys; for(const k of Object.keys(cache))if(!Object.values(keys).includes(k))delete cache[k];
+       base=next;holdingsRead=Date.now();
+       const c=base.holdings_check, results=c?.results||[], ok=results.filter(x=>x.status==='changed'||x.status==='unchanged').length, changed=results.filter(x=>x.status==='changed').length;
+       $('holdingsStatus').textContent=c?'持股檢查：'+c.day+'｜成功 '+ok+'/18｜異動 '+changed+' 檔'+(ok<18?'｜其餘保留原資料':'')+(c.day!==dayKey(Date.now())?'（尚未完成今日檢查）':''):'持股檢查：尚無自動檢查紀錄';
+     }catch(e){$('holdingsStatus').textContent='持股讀取失敗，保留原資料';if(!base)throw e}
+   }
    try{
      const r=await fetch('data/quotes.json?t='+Date.now(),{cache:'no-store'});
      if(r.status===404)feedState='行情尚未發布';
@@ -56,7 +70,7 @@ async function load(){
  }catch(e){$('status').textContent='無法載入持股：'+e.message}
  finally{busy=false}
 }
-let updateToken='', updating=false, publishedAt=0;
+let updateToken='', updating=false, publishedAt=0, holdingsRequestedDay='';
 const workflowUrl='https://api.github.com/repos/XIE-HUI-JUN/stock/actions/workflows/update-quotes.yml';
 function setUpdateToken(){
  const value=prompt('請輸入僅授權 stock 專案 Actions: Read and write 的 fine-grained GitHub token（僅本頁記憶體）。取消不變更；空白清除。');
@@ -65,11 +79,22 @@ function setUpdateToken(){
  if(token&&!token.startsWith('github_pat_')){ $('updateStatus').textContent='請使用 fine-grained personal access token，不使用傳統全權限 Token。';return false}
  updateToken=token;
  $('updateStatus').textContent=token?'本頁更新金鑰已設定。':'本頁更新金鑰已清除。';
+ if(token&&!updating)void requestHoldingsCheck();
  return !!token;
 }
 $('tokenSetup').onclick=setUpdateToken;
 function apiOptions(method='GET',body){
  return {method,headers:{Authorization:'Bearer '+updateToken,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',redirect:'error'};
+}
+async function requestHoldingsCheck(){
+ const today=dayKey(Date.now());
+ if(!updateToken||holdingsRequestedDay===today||base?.holdings_check?.day===today)return;
+ holdingsRequestedDay=today;
+ try{
+  const r=await fetch(workflowUrl+'/dispatches',apiOptions('POST',{ref:'main',inputs:{mode:'check_holdings'}}));
+  if(!r.ok)throw Error('HTTP '+r.status);
+  $('holdingsStatus').textContent='持股檢查已送出，先顯示原有資料';
+ }catch(e){holdingsRequestedDay='';$('holdingsStatus').textContent='持股檢查未送出：'+e.message}
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function manualUpdate(){
