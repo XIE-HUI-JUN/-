@@ -6,53 +6,89 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install Playwright
+      - name: Install dependencies
         run: |
-          pip install playwright
+          pip install -r requirements.txt playwright
           python -m playwright install --with-deps chromium
-      - name: Validate individual public quote pages
+      - name: Validate current holdings against public quote pages
         run: |
           python - <<'PY'
-          import re
+          import json,re,time,asyncio
           from datetime import datetime
-          from zoneinfo import ZoneInfo
-          from playwright.sync_api import sync_playwright
-          tz=ZoneInfo("Asia/Taipei")
-          samples={"8046":"南電","5483":"中美晶","5347":"世界"}
-          ok=0
-          with sync_playwright() as p:
-              browser=p.chromium.launch(headless=True)
-              page=browser.new_page(locale="zh-TW")
-              for code,name in samples.items():
-                  try:
-                      response=page.goto(f"https://www.nstock.tw/{code}",wait_until="domcontentloaded",timeout=45000)
-                      print("Sample",code,"HTTP",response.status if response else None,flush=True)
-                      if not response or response.status>=400: continue
-                      page.wait_for_timeout(15000)
-                      lines=[s.strip() for s in page.locator("body").inner_text().splitlines() if s.strip()]
-                      start=next((i for i,s in enumerate(lines) if name in s and re.search(r"(?<!\d)"+code+r"(?!\d)",s)),None)
-                      if start is None:
-                          print("Identity missing",code,flush=True);continue
-                      area=lines[start:start+40]
-                      # Only a bounded diagnostic sample, no bulk collection or publication.
-                      stamp=re.search(r"更新時間\s*[：:]?\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})"," ".join(area))
-                      age=None
-                      if stamp:
-                          t=datetime.strptime(stamp.group(1),"%Y-%m-%d %H:%M:%S").replace(tzinfo=tz)
-                          age=int((datetime.now(tz)-t).total_seconds())
-                      has_pct=any(re.search(r"[+-]?\d+(?:\.\d+)?\s*%",s) for s in area)
-                      has_prev=any("昨收" in s for s in area)
-                      print("Sample visible quote area",code,repr(area[:30])[:650],flush=True)
-                      print("Sample result",code,"identity",True,"percent",has_pct,"previous close label",has_prev,"timestamp",stamp.group(1) if stamp else None,"age seconds",age,flush=True)
-                      if has_pct and has_prev and age is not None and 0<=age<=120: ok+=1
-                  except Exception as e:
-                      print("Sample failed",code,type(e).__name__,str(e)[:200],flush=True)
-              browser.close()
-          print("Fresh sample diagnostics",ok,"/",len(samples),flush=True)
-          print("Diagnostic only; numeric reconciliation and data rights still pending. No production write.",flush=True)
+          from playwright.async_api import async_playwright
+          from refresh import directory,resolve,normalize,TZ
+          funds=json.load(open("data/snapshot.json"))["funds"]
+          names=sorted({h["name"] for f in funds for h in f["holdings"]})
+          dm=directory()
+          keys={n:resolve(n,dm) for n in names}
+          print("Funds",len(funds),"unique names",len(names),"unresolved",[n for n in names if not keys[n]],flush=True)
+          num=r"[+-]?\d[\d,]*(?:\.\d+)?"
+          quote_pattern=re.compile(r"^("+num+r")\s+("+num+r")\s*\(\s*("+num+r")\s*%\s*\)$")
+          valid={};fresh=set();failures={}
+          started=time.monotonic()
+          async def check(context,name,key):
+              if not key:
+                  failures[name]="unresolved";return
+              market,code=key
+              page=await context.new_page()
+              try:
+                  response=await page.goto(f"https://www.nstock.tw/{code}",wait_until="domcontentloaded",timeout=30000)
+                  if not response or response.status>=400:
+                      failures[name]=f"HTTP {response.status if response else None}";return
+                  await page.wait_for_timeout(12000)
+                  lines=[s.strip().replace("−","-") for s in (await page.locator("body").inner_text()).splitlines() if s.strip()]
+                  i=next((i for i,s in enumerate(lines) if normalize(name) in normalize(s) and re.search(r"(?<!\d)"+re.escape(code)+r"(?!\d)",s)),None)
+                  if i is None: raise ValueError("identity not matched")
+                  area=lines[i:i+25]
+                  expected="上市" if market=="tse" else "上櫃"
+                  if not any(expected in s for s in area[:4]): raise ValueError("market not matched")
+                  matches=[quote_pattern.fullmatch(s) for s in area[:7]]
+                  matches=[m for m in matches if m]
+                  if len(matches)!=1: raise ValueError("quote row not unique")
+                  price,delta,pct=(float(v.replace(",","")) for v in matches[0].groups())
+                  j=area.index("昨收")
+                  prev=float(area[j+1].replace(",",""))
+                  stamp=re.search(r"更新時間\s*[：:]?\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})"," ".join(area))
+                  if not stamp or price<=0 or prev<=0: raise ValueError("missing timestamp or invalid price")
+                  t=datetime.strptime(stamp.group(1),"%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+                  now=datetime.now(TZ)
+                  age=int((now-t).total_seconds())
+                  if t.date()!=now.date() or age<0: raise ValueError("not same-day or future timestamp")
+                  if abs(price-prev-delta)>0.011 or abs((price/prev-1)*100-pct)>0.011: raise ValueError("arithmetic mismatch")
+                  valid[name]=age
+                  if age<=120: fresh.add(name)
+                  print("Validated",code,name,"page age seconds",age,flush=True)
+              except Exception as e:
+                  failures[name]=str(e)[:150]
+              finally:
+                  await page.close()
+          async def run():
+              async with async_playwright() as p:
+                  browser=await p.chromium.launch(headless=True)
+                  context=await browser.new_context(locale="zh-TW")
+                  # Two concurrent public pages only; no login, retries, or private endpoints.
+                  for i in range(0,len(names),2):
+                      batch=names[i:i+2]
+                      await asyncio.gather(*(check(context,n,keys[n]) for n in batch))
+                      await asyncio.sleep(1)
+                  await browser.close()
+          asyncio.run(run())
+          print("Validated same-day numeric coverage",len(valid),"/",len(names),flush=True)
+          print("Fresh at retrieval <=120s",len(fresh),"/",len(names),flush=True)
+          print("Fresh at retrieval <=60s",sum(a<=60 for a in valid.values()),"/",len(names),flush=True)
+          print("Page age range seconds",min(valid.values()) if valid else None,max(valid.values()) if valid else None,flush=True)
+          print("Failures",json.dumps(failures,ensure_ascii=False),flush=True)
+          for f in funds:
+              hs=f["holdings"];total=sum(h["weight"] for h in hs)
+              w=sum(h["weight"] for h in hs if h["name"] in fresh)
+              print("Fund fresh weight coverage",f["name"],round(100*w/total,2) if total else None,flush=True)
+          print("Batch elapsed seconds",round(time.monotonic()-started,1),flush=True)
+          print("Page update time is not trade time. No prices published or production writes. Data rights pending.",flush=True)
+          if len(fresh)!=len(names): raise SystemExit("Fresh coverage incomplete")
           PY
