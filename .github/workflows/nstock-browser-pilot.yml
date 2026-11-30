@@ -1,0 +1,47 @@
+name: nStock browser pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Inspect public page rendering
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True)
+              page=browser.new_page(locale="zh-TW")
+              for market in (0,1):
+                  url=f"https://www.nstock.tw/market_index/contribute?type={market}"
+                  try:
+                      response=page.goto(url,wait_until="domcontentloaded",timeout=45000)
+                      print("Market",market,"HTTP",response.status if response else None,flush=True)
+                      if not response or response.status>=400:
+                          continue
+                      page.wait_for_timeout(12000)
+                      print("Title:",page.title(),flush=True)
+                      print("Structure:",page.evaluate("""() => ({
+                        tables: document.querySelectorAll('table').length,
+                        rows: document.querySelectorAll('tr,[role=row]').length,
+                        headings: Array.from(document.querySelectorAll('th,[role=columnheader]')).slice(0,20).map(x=>x.innerText),
+                        loading: document.body.innerText.includes('載入中'),
+                        priceLabel: /成交價|股價|現價/.test(document.body.innerText),
+                        changeLabel: /漲跌幅|漲幅/.test(document.body.innerText),
+                        timeLabel: /更新時間|資料時間|報價時間/.test(document.body.innerText),
+                        codeLikeRows: Array.from(document.querySelectorAll('tr,[role=row]')).filter(x=>/\\b[0-9]{4,6}\\b/.test(x.innerText)).length
+                      })"""),flush=True)
+                  except Exception as e:
+                      print("Browser inspection failed:",type(e).__name__,str(e)[:250],flush=True)
+              browser.close()
+          PY
