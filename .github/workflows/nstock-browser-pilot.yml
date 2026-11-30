@@ -22,7 +22,7 @@ jobs:
           import json,re,time,asyncio
           from datetime import datetime
           from playwright.async_api import async_playwright
-          from refresh import directory,resolve,normalize,TZ
+          from refresh import directory,resolve,normalize,TZ,quote_sample
           funds=json.load(open("data/snapshot.json"))["funds"]
           names=sorted({h["name"] for f in funds for h in f["holdings"]})
           dm=directory()
@@ -30,7 +30,7 @@ jobs:
           print("Funds",len(funds),"unique names",len(names),"unresolved",[n for n in names if not keys[n]],flush=True)
           num=r"[+-]?\d[\d,]*(?:\.\d+)?"
           quote_pattern=re.compile(r"^("+num+r")\s+("+num+r")\s*\(\s*("+num+r")\s*%\s*\)$")
-          valid={};fresh=set();failures={}
+          valid={};fresh=set();failures={}; records={}
           started=time.monotonic()
           async def check(context,name,key):
               if not key:
@@ -41,7 +41,7 @@ jobs:
                   response=await page.goto(f"https://www.nstock.tw/{code}",wait_until="domcontentloaded",timeout=30000)
                   if not response or response.status>=400:
                       failures[name]=f"HTTP {response.status if response else None}";return
-                  await page.wait_for_timeout(12000)
+                  await page.wait_for_function(r'''() => /更新時間[：:]?\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/.test(document.body.innerText) && /昨收/.test(document.body.innerText) && /\d+(?:\.\d+)?\s*%\)/.test(document.body.innerText)''',timeout=15000)
                   lines=[s.strip().replace("−","-") for s in (await page.locator("body").inner_text()).splitlines() if s.strip()]
                   i=next((i for i,s in enumerate(lines) if normalize(name) in normalize(s) and re.search(r"(?<!\d)"+re.escape(code)+r"(?!\d)",s)),None)
                   if i is None: raise ValueError("identity not matched")
@@ -61,6 +61,7 @@ jobs:
                   age=int((now-t).total_seconds())
                   if t.date()!=now.date() or age<0: raise ValueError("not same-day or future timestamp")
                   if abs(price-prev-delta)>0.011 or abs((price/prev-1)*100-pct)>0.011: raise ValueError("arithmetic mismatch")
+                  records[name]={"stamp":t,"source":"nStock","prev":prev}
                   valid[name]=age
                   if age<=120: fresh.add(name)
                   print("Validated",code,name,"page age seconds",age,flush=True)
@@ -88,7 +89,40 @@ jobs:
               hs=f["holdings"];total=sum(h["weight"] for h in hs)
               w=sum(h["weight"] for h in hs if h["name"] in fresh)
               print("Fund fresh weight coverage",f["name"],round(100*w/total,2) if total else None,flush=True)
+          before=datetime.now(TZ)
+          def age_at(record,now):
+              return (now-record["stamp"]).total_seconds()
+          missing=[n for n in names if n not in records or age_at(records[n],before)>60]
+          print("Final nStock <=60s before fallback",len(names)-len(missing),"/",len(names),flush=True)
+          print("MIS fallback requested",len(missing),flush=True)
+          backup=quote_sample(sorted({keys[n] for n in missing if keys[n]}))
+          replaced=[]
+          for n in missing:
+              q=backup.get(keys[n])
+              if not q: continue
+              try:
+                  stamp=datetime.strptime(q["quote_time"],"%Y%m%d %H:%M:%S").replace(tzinfo=TZ)
+                  now=datetime.now(TZ)
+                  if stamp.date()!=now.date() or stamp>now: continue
+                  old=records.get(n)
+                  if old and stamp<=old["stamp"]: continue
+                  if old and abs(old["prev"]-q["previous_close"])>0.011:
+                      print("Reference price mismatch",n,flush=True);continue
+                  records[n]={"stamp":stamp,"source":"TWSE MIS","prev":q["previous_close"]}
+                  replaced.append(n)
+              except (ValueError,KeyError,TypeError): continue
+          final=datetime.now(TZ)
+          final_fresh={n for n,r in records.items() if 0<=age_at(r,final)<=60}
+          print("MIS replacements",len(replaced),replaced,flush=True)
+          print("Hybrid valid coverage",len(records),"/",len(names),flush=True)
+          print("Hybrid final <=60s",len(final_fresh),"/",len(names),flush=True)
+          print("Hybrid final <=120s",sum(0<=age_at(r,final)<=120 for r in records.values()),"/",len(names),flush=True)
+          print("Final stale or missing",sorted(set(names)-final_fresh),flush=True)
+          for f in funds:
+              hs=f["holdings"];total=sum(h["weight"] for h in hs)
+              w=sum(h["weight"] for h in hs if h["name"] in final_fresh)
+              print("Hybrid fund fresh weight coverage",f["name"],round(100*w/total,2) if total else None,flush=True)
           print("Batch elapsed seconds",round(time.monotonic()-started,1),flush=True)
           print("Page update time is not trade time. No prices published or production writes. Data rights pending.",flush=True)
-          if len(fresh)!=len(names): raise SystemExit("Fresh coverage incomplete")
+          if len(final_fresh)!=len(names): raise SystemExit("Hybrid final fresh coverage incomplete")
           PY
