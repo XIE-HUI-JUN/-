@@ -80,7 +80,7 @@ def quotes(keys):
 def resolve(name, directory_map):
     key=directory_map.get(normalize(name))
     if key is None:
-        match=re.search(r"(?<!\\d)(\\d{4,6})(?!\\d)",name)
+        match=re.search(r"(?<!\d)(\d{4,6})(?!\d)",name)
         if match: key=directory_map.get(match.group(1))
     return key
 
