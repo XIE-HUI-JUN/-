@@ -40,6 +40,9 @@ def holdings(url):
         raise ValueError("不支援的持股來源")
     r=get(url)
     soup=BeautifulSoup(r.content,"html.parser")
+    return parse_holdings(soup)
+
+def parse_holdings(soup):
     candidates=[]
     for table in soup.find_all("table"):
         rows=[[c.get_text(" ",strip=True) for c in tr.find_all(["td","th"],recursive=False)] for tr in table.find_all("tr")]
@@ -49,12 +52,16 @@ def holdings(url):
             if ni is None or wi is None: continue
             found=[]
             for vals in rows[i+1:]:
-                if len(vals)<=max(ni,wi): continue
+                if len(vals)<=max(ni,wi):
+                    if found: break
+                    continue
                 w=number(vals[wi]); name=vals[ni].strip()
-                if name and w is not None and 0<w<=100 and not any(k in name for k in ("合計","總計")):
-                    found.append({"name":name,"weight":w})
-                if len(found)==10: break
-            if len(found)==10 and len({h["name"] for h in found})==10 and sum(h["weight"] for h in found)<=100.01: candidates.append(found)
+                if any(k in name for k in ("合計","總計")): break
+                if not name or w is None or not 0<w<=100:
+                    if found: raise ValueError("持股列格式異常，保留舊資料")
+                    continue
+                found.append({"name":name,"weight":w})
+            if found and len({h["name"] for h in found})==10 and sum(h["weight"] for h in found)<=100.01: candidates.append(found)
     if len(candidates)!=1: raise ValueError("持股表格未能唯一辨識，保留舊資料")
     # Require an explicit as-of date near the holdings section; never guess from current date.
     text=soup.get_text(" ",strip=True)
@@ -104,8 +111,10 @@ def main():
         f=old.get(c["name"],{"name":c["name"],"holdings":[]})
         try:
             hs,month=holdings(c.get("url"))
-            if not f.get("month") or month>=f["month"]:
-                f.update(holdings=hs,month=month,warning=None)
+            if not f.get("month") or month>f["month"] or (month==f["month"] and len(hs)>=len(f.get("holdings",[]))):
+                f.update(holdings=hs,month=month,holdings_source=c.get("url"),warning=None)
+            else:
+                f["warning"]="來源較舊或同月份持股筆數減少，保留原資料待核對"
         except Exception as e: f["warning"]=str(e)
         funds.append(f)
     dm=directory()
