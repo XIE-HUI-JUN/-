@@ -36,7 +36,7 @@ def directory():
 def holdings(url):
     if not url or not os.environ.get("ENABLE_MONEYDJ")=="1":
         raise ValueError("尚未設定持股來源或尚未啟用授權資料擷取")
-    if urlparse(url).hostname not in ("www.moneydj.com","moneydj.com","yuantabank.moneydj.com"):
+    if not ((urlparse(url).hostname or "") == "moneydj.com" or (urlparse(url).hostname or "").endswith(".moneydj.com")) or urlparse(url).scheme != "https":
         raise ValueError("不支援的持股來源")
     r=get(url)
     soup=BeautifulSoup(r.content,"html.parser")
@@ -77,13 +77,17 @@ def quotes(keys):
                     out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS"}
         except Exception as e: print("MIS",e)
     return out
+def resolve(name, directory_map):
+    key=directory_map.get(normalize(name))
+    if key is None:
+        match=re.search(r"(?<!\\d)(\\d{4,6})(?!\\d)",name)
+        if match: key=directory_map.get(match.group(1))
+    return key
+
 def summarize(f, directory_map, q):
     hs=f.get("holdings",[])
     for h in hs:
-        key=directory_map.get(normalize(h["name"]))
-        if key is None:
-            match=re.search(r"(?<!\d)(\d{4,6})(?!\d)",h["name"])
-            if match:key=directory_map.get(match.group(1))
+        key=resolve(h["name"], directory_map)
         h.update(code=key[1] if key else None,price=None,change=None,quote_time=None,contribution=None)
         if key in q:
             h.update(q[key]);h["contribution"]=h["weight"]*h["change"]/100
@@ -105,7 +109,7 @@ def main():
         except Exception as e: f["warning"]=str(e)
         funds.append(f)
     dm=directory()
-    keys=sorted(set(dm.values()) & {dm[normalize(h["name"])] for f in funds for h in f.get("holdings",[]) if normalize(h["name"]) in dm})
+    keys=sorted({key for f in funds for h in f.get("holdings",[]) if (key:=resolve(h["name"],dm)) is not None})
     q=quotes(keys)
     data={"generated_at":datetime.now(TZ).isoformat(timespec="seconds"),"funds":[summarize(f,dm,q) for f in funds]}
     temp=path.with_suffix(".tmp");temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8");temp.replace(path)
