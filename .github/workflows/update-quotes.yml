@@ -9,6 +9,7 @@ on:
         type: choice
         options:
           - verify
+          - deploy_ui
           - update
         default: verify
   push:
@@ -68,7 +69,7 @@ jobs:
           print('PASS: syntax, persistence, stale data and missing quote handling; no publication')
           PY
   prepare:
-    if: github.ref == 'refs/heads/main' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'update')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'deploy_ui') || (vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))))
     runs-on: ubuntu-latest
     timeout-minutes: 18
     permissions:
@@ -79,21 +80,21 @@ jobs:
         with:
           ref: main
       - uses: actions/setup-python@v5
-        if: github.event_name != 'push'
+        if: vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         with:
           python-version: '3.12'
       - name: Install quote dependencies
-        if: github.event_name != 'push'
+        if: vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         run: |
           pip install -r requirements.txt playwright
           python -m playwright install --with-deps chromium
       - name: Collect authorized quotes
-        if: github.event_name != 'push'
+        if: vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         env:
           ENABLE_QUOTE_PUBLICATION: '1'
         run: python publish_quotes.py
       - name: Persist quote file for next run
-        if: github.event_name != 'push'
+        if: vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -103,11 +104,13 @@ jobs:
             git push origin HEAD:main
           fi
       - name: Prepare static site
+        env:
+          ENABLE_QUOTE_PUBLICATION: ${{ vars.ENABLE_QUOTE_PUBLICATION }}
         run: |
           mkdir -p _site/data
           cp index.html _site/
           cp data/snapshot.json _site/data/
-          if test -f data/quotes.json; then cp data/quotes.json _site/data/; fi
+          if test "$ENABLE_QUOTE_PUBLICATION" = 1 && test -f data/quotes.json; then cp data/quotes.json _site/data/; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
