@@ -1,0 +1,59 @@
+name: Incremental architecture pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify incremental batches using synthetic fixtures
+        run: |
+          python - <<'PY'
+          from incremental_quotes import merge,view,write_atomic,TZ
+          from datetime import datetime,timedelta
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import json
+          now=datetime(2026,11,30,11,0,tzinfo=TZ)
+          funds=json.load(open("data/snapshot.json"))["funds"]
+          names=sorted({h["name"] for f in funds for h in f["holdings"]})
+          for f in funds:
+              for h in f["holdings"]: h["key"]=h["name"]
+          def quote(stamp,price=101,prev=100):
+              return {"timestamp":stamp.isoformat(),"price":price,"previous_close":prev,"source":"SYNTHETIC TEST ONLY","time_kind":"fixture"}
+          store={}
+          with TemporaryDirectory() as tmp:
+              path=Path(tmp)/"quotes.json"
+              for i in range(0,len(names),2):
+                  t=now+timedelta(seconds=i)
+                  batch={n:quote(t) for n in names[i:i+2]}
+                  store=merge(store,batch,t)
+                  write_atomic(path,store)
+                  store=json.loads(path.read_text())
+                  assert len(store["quotes"])==min(i+2,len(names))
+                  result=view(funds,store,t)
+                  print("Revision",store["revision"],"available",len(store["quotes"]),"/",len(names),flush=True)
+              assert all(abs(f["coverage"]-100)<1e-9 for f in result)
+              assert all(abs(f["fresh_coverage"]-100)<1e-9 for f in result)
+              key=names[0]; end=now+timedelta(seconds=60)
+              store=merge(store,{key:quote(end,105)},end)
+              store=merge(store,{key:quote(now,999)},end)
+              assert store["quotes"][key]["price"]==105
+              store=merge(store,{key:quote(end+timedelta(seconds=1),999)},end)
+              assert store["quotes"][key]["price"]==105
+              store=merge(store,{key:quote(end,0)},end)
+              assert store["quotes"][key]["price"]==105
+              stale=view(funds,store,now+timedelta(seconds=300))
+              assert all(f["fresh_coverage"]==0 for f in stale)
+              assert all(abs(f["coverage"]-100)<1e-9 for f in stale)
+              next_day=now+timedelta(days=1)
+              assert all(f["coverage"]==0 and f["contribution"] is None for f in view(funds,store,next_day))
+              store=merge(store,{},next_day)
+              assert not store["quotes"]
+          print("PASS: progressive batches, atomic storage, timestamp ordering, stale flags, day rollover; no real quotes or production publication")
+          PY
