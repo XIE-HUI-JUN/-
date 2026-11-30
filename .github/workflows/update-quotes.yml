@@ -2,6 +2,7 @@ name: Update fund quotes
 on:
   schedule:
     - cron: '5,35 1-5 * * 1-5'
+    - cron: '0 6,7 * * 1-5'
   workflow_dispatch:
     inputs:
       mode:
@@ -34,7 +35,7 @@ jobs:
           python-version: '3.12'
       - name: Check Python and frontend syntax without contacting quote sources
         run: |
-          python -m py_compile publish_quotes.py incremental_quotes.py check_holdings.py
+          python -m py_compile publish_quotes.py incremental_quotes.py check_holdings.py close_quotes.py
           python - <<'PY'
           from pathlib import Path
           import re,json
@@ -98,13 +99,21 @@ jobs:
             git commit -m "Check monthly fund holdings"
             git push origin HEAD:main
           fi
-      - name: Install quote dependencies
+      - name: Try official close data
+        id: close
         if: vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
+        env:
+          ENABLE_QUOTE_PUBLICATION: '1'
+        run: |
+          pip install -r requirements.txt
+          if python close_quotes.py; then echo 'complete=true' >> "$GITHUB_OUTPUT"; else echo 'complete=false' >> "$GITHUB_OUTPUT"; fi
+      - name: Install quote dependencies
+        if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         run: |
           pip install -r requirements.txt playwright
           python -m playwright install --with-deps chromium
       - name: Collect authorized quotes
-        if: vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
+        if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         env:
           ENABLE_QUOTE_PUBLICATION: '1'
         run: python publish_quotes.py
