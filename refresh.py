@@ -20,7 +20,7 @@ def number(v):
         x=float(str(v).replace(",","").replace("%","").strip())
         return x if math.isfinite(x) else None
     except (ValueError,TypeError): return None
-def normalize(v): return re.sub(r"\s+","",str(v))
+def normalize(v): return re.sub(r"\s+","",str(v)).rstrip("*＊")
 def directory():
     out={}
     for market,url,name,code in [
@@ -32,6 +32,7 @@ def directory():
                     out[normalize(row[name])]=(market,str(row[code]))
                     out[str(row[code])]=(market,str(row[code]))
         except Exception as e: print("Directory",market,e)
+    # Known aliases are resolved through the exchange directory, not guessed market codes.
     return out
 def holdings(url):
     if not url or not os.environ.get("ENABLE_MONEYDJ")=="1":
@@ -61,7 +62,7 @@ def parse_holdings(soup):
                     if found: raise ValueError("持股列格式異常，保留舊資料")
                     continue
                 found.append({"name":name,"weight":w})
-            if found and len({h["name"] for h in found})==10 and sum(h["weight"] for h in found)<=100.01: candidates.append(found)
+            if found and len({h["name"] for h in found})==len(found) and sum(h["weight"] for h in found)<=100.01: candidates.append(found)
     if len(candidates)!=1: raise ValueError("持股表格未能唯一辨識，保留舊資料")
     # Require an explicit as-of date near the holdings section; never guess from current date.
     text=soup.get_text(" ",strip=True)
@@ -80,8 +81,8 @@ def quotes(keys):
             r.raise_for_status()
             for q in r.json().get("msgArray",[]):
                 price=number(q.get("z")); prev=number(q.get("y"))
-                if q.get("d")==today and price is not None and price>0 and prev is not None and prev>0:
-                    out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS"}
+                if (q.get("ex"),q.get("c")) in batch and q.get("d")==today and re.fullmatch(r"\d{2}:\d{2}:\d{2}",str(q.get("t",""))) and price is not None and price>0 and prev is not None and prev>0:
+                    out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS","previous_close":prev}
         except Exception as e: print("MIS",e)
     return out
 def resolve(name, directory_map):
@@ -95,7 +96,7 @@ def summarize(f, directory_map, q):
     hs=f.get("holdings",[])
     for h in hs:
         key=resolve(h["name"], directory_map)
-        h.update(code=key[1] if key else None,price=None,change=None,quote_time=None,contribution=None)
+        h.update(code=key[1] if key else None,price=None,change=None,quote_time=None,contribution=None,source=None,previous_close=None)
         if key in q:
             h.update(q[key]);h["contribution"]=h["weight"]*h["change"]/100
     total=sum(h["weight"] for h in hs)
@@ -103,6 +104,10 @@ def summarize(f, directory_map, q):
     f.update(weight=total if hs else None,coverage=100*sum(h["weight"] for h in known)/total if total else None,contribution=sum(h["contribution"] for h in known) if known else None)
     return f
 def main():
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--pilot",action="store_true",help="Test three funds without changing production snapshot")
+    args=parser.parse_args()
     config=json.loads((ROOT/"funds.json").read_text())
     path=ROOT/"data/snapshot.json"
     old={f["name"]:f for f in json.loads(path.read_text()).get("funds",[])}
@@ -117,9 +122,15 @@ def main():
                 f["warning"]="來源較舊或同月份持股筆數減少，保留原資料待核對"
         except Exception as e: f["warning"]=str(e)
         funds.append(f)
+    if args.pilot:
+        funds=[f for f in funds if f["name"] in {"元大店頭","元大台灣高股息優質龍頭","安聯台灣科技"}]
     dm=directory()
     keys=sorted({key for f in funds for h in f.get("holdings",[]) if (key:=resolve(h["name"],dm)) is not None})
     q=quotes(keys)
     data={"generated_at":datetime.now(TZ).isoformat(timespec="seconds"),"funds":[summarize(f,dm,q) for f in funds]}
+    if args.pilot:
+        print(json.dumps(data,ensure_ascii=False,indent=2))
+        if not q: raise SystemExit("No verified same-day quotes obtained")
+        return
     temp=path.with_suffix(".tmp");temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8");temp.replace(path)
 if __name__=="__main__":main()
