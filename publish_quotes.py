@@ -100,7 +100,7 @@ async def run():
         await batches(names)
         first_end=datetime.now(TZ)
         print("First pass elapsed seconds",round(time.monotonic()-started,1),flush=True)
-        retry=[n for n in names if n not in records or (first_end-records[n]["stamp"]).total_seconds()>90]
+        retry=[n for n in names if n not in records]
         print("nStock targeted recheck",len(retry),retry,flush=True)
         # At most one extra pass on a bounded subset; no retry of access denials.
         retry=[n for n in retry if not failures.get(n,"").startswith(("HTTP 403","HTTP 429"))]
@@ -121,11 +121,11 @@ for f in funds:
 before=datetime.now(TZ)
 def age_at(record,now):
     return (now-record["stamp"]).total_seconds()
-missing=[n for n in names if n not in records or age_at(records[n],before)>90]
-print("Final nStock <=90s before fallback",len(names)-len(missing),"/",len(names),flush=True)
+missing=[n for n in names if n not in records]
+print("Final nStock valid before fallback",len(names)-len(missing),"/",len(names),flush=True)
 print("MIS fallback requested",len(missing),flush=True)
 with contextlib.redirect_stdout(io.StringIO()):
-    backup=quote_sample(sorted({keys[n] for n in missing if keys[n]}))
+    backup=quote_sample(sorted({keys[n] for n in missing if keys[n]})) if missing else {}
 print("MIS valid candidates",len(backup),flush=True)
 replaced=[]
 for n in missing:
@@ -159,7 +159,10 @@ if not records: raise SystemExit("No valid current-day quotes; retaining previou
 target=Path("data/quotes.json")
 prior=json.loads(target.read_text()) if target.exists() else {}
 now=datetime.now(TZ)
+official={k:v for k,v in prior.get("quotes",{}).items() if v.get("time_kind")=="official_close"} if prior.get("session_date")==now.date().isoformat() else {}
 combined=merge(prior,store["quotes"],now)
+combined["quotes"].update(official)
+combined["quotes"]={k:v for k,v in combined["quotes"].items() if k in {":".join(x) for x in keys.values() if x}}
 write_atomic(target,combined)
 print("Prepared valid quotes",len(combined["quotes"]),"for authorized deployment",flush=True)
 tmp.cleanup()
