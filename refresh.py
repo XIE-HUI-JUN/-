@@ -1,0 +1,112 @@
+"""Refresh dashboard. Only use authorized data sources; never fabricate missing prices."""
+import json, re, math, os
+from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from urllib.parse import urlparse
+import requests
+from bs4 import BeautifulSoup
+
+ROOT=Path(__file__).resolve().parent
+TZ=ZoneInfo("Asia/Taipei")
+S=requests.Session()
+S.headers["User-Agent"]="FundMonitor/0.1 research dashboard"
+def get(url):
+    r=S.get(url,timeout=20)
+    r.raise_for_status()
+    return r
+def number(v):
+    try:
+        x=float(str(v).replace(",","").replace("%","").strip())
+        return x if math.isfinite(x) else None
+    except (ValueError,TypeError): return None
+def normalize(v): return re.sub(r"\s+","",str(v))
+def directory():
+    out={}
+    for market,url,name,code in [
+        ("tse","https://openapi.twse.com.tw/v1/opendata/t187ap03_L","公司簡稱","公司代號"),
+        ("otc","https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O","公司簡稱","公司代號")]:
+        try:
+            for row in get(url).json():
+                if row.get(name) and row.get(code):
+                    out[normalize(row[name])]=(market,str(row[code]))
+                    out[str(row[code])]=(market,str(row[code]))
+        except Exception as e: print("Directory",market,e)
+    return out
+def holdings(url):
+    if not url or not os.environ.get("ENABLE_MONEYDJ")=="1":
+        raise ValueError("尚未設定持股來源或尚未啟用授權資料擷取")
+    if urlparse(url).hostname not in ("www.moneydj.com","moneydj.com","yuantabank.moneydj.com"):
+        raise ValueError("不支援的持股來源")
+    r=get(url)
+    soup=BeautifulSoup(r.content,"html.parser")
+    candidates=[]
+    for table in soup.find_all("table"):
+        rows=[[c.get_text(" ",strip=True) for c in tr.find_all(["td","th"],recursive=False)] for tr in table.find_all("tr")]
+        for i,row in enumerate(rows):
+            ni=next((j for j,c in enumerate(row) if any(k in c for k in ("股票名稱","持股名稱","投資標的","個股名稱"))),None)
+            wi=next((j for j,c in enumerate(row) if any(k in c for k in ("持股比重","持股比例","投資比例","權重","占淨值","佔淨值"))),None)
+            if ni is None or wi is None: continue
+            found=[]
+            for vals in rows[i+1:]:
+                if len(vals)<=max(ni,wi): continue
+                w=number(vals[wi]); name=vals[ni].strip()
+                if name and w is not None and 0<w<=100 and not any(k in name for k in ("合計","總計")):
+                    found.append({"name":name,"weight":w})
+                if len(found)==10: break
+            if len(found)==10 and len({h["name"] for h in found})==10 and sum(h["weight"] for h in found)<=100.01: candidates.append(found)
+    if len(candidates)!=1: raise ValueError("持股表格未能唯一辨識，保留舊資料")
+    # Require an explicit as-of date near the holdings section; never guess from current date.
+    text=soup.get_text(" ",strip=True)
+    dates=re.findall(r"(?:持股日期|資料日期|持股月份|資料月份)\s*[:：]?\s*(20\d{2})[年/.-](\d{1,2})",text)
+    months={f"{y}-{int(m):02d}" for y,m in dates if 1<=int(m)<=12}
+    if len(months)!=1: raise ValueError("無法確認持股月份，保留舊資料")
+    return candidates[0],months.pop()
+def quotes(keys):
+    out={}
+    today=datetime.now(TZ).strftime("%Y%m%d")
+    for i in range(0,len(keys),30):
+        batch=keys[i:i+30]
+        try:
+            get("https://mis.twse.com.tw/stock/index.jsp")
+            r=S.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp",params={"ex_ch":"|".join(f"{m}_{c}.tw" for m,c in batch),"json":"1","delay":"0"},timeout=20)
+            r.raise_for_status()
+            for q in r.json().get("msgArray",[]):
+                price=number(q.get("z")); prev=number(q.get("y"))
+                if q.get("d")==today and price is not None and price>0 and prev is not None and prev>0:
+                    out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS"}
+        except Exception as e: print("MIS",e)
+    return out
+def summarize(f, directory_map, q):
+    hs=f.get("holdings",[])
+    for h in hs:
+        key=directory_map.get(normalize(h["name"]))
+        if key is None:
+            match=re.search(r"(?<!\d)(\d{4,6})(?!\d)",h["name"])
+            if match:key=directory_map.get(match.group(1))
+        h.update(code=key[1] if key else None,price=None,change=None,quote_time=None,contribution=None)
+        if key in q:
+            h.update(q[key]);h["contribution"]=h["weight"]*h["change"]/100
+    total=sum(h["weight"] for h in hs)
+    known=[h for h in hs if h["contribution"] is not None]
+    f.update(weight=total if hs else None,coverage=100*sum(h["weight"] for h in known)/total if total else None,contribution=sum(h["contribution"] for h in known) if known else None)
+    return f
+def main():
+    config=json.loads((ROOT/"funds.json").read_text())
+    path=ROOT/"data/snapshot.json"
+    old={f["name"]:f for f in json.loads(path.read_text()).get("funds",[])}
+    funds=[]
+    for c in config:
+        f=old.get(c["name"],{"name":c["name"],"holdings":[]})
+        try:
+            hs,month=holdings(c.get("url"))
+            if not f.get("month") or month>=f["month"]:
+                f.update(holdings=hs,month=month,warning=None)
+        except Exception as e: f["warning"]=str(e)
+        funds.append(f)
+    dm=directory()
+    keys=sorted(set(dm.values()) & {dm[normalize(h["name"])] for f in funds for h in f.get("holdings",[]) if normalize(h["name"]) in dm})
+    q=quotes(keys)
+    data={"generated_at":datetime.now(TZ).isoformat(timespec="seconds"),"funds":[summarize(f,dm,q) for f in funds]}
+    temp=path.with_suffix(".tmp");temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8");temp.replace(path)
+if __name__=="__main__":main()
