@@ -1,0 +1,47 @@
+import json, os, time
+from pathlib import Path
+from datetime import datetime
+from refresh import holdings, directory, resolve, TZ
+from requests import HTTPError
+
+def main():
+    path=Path("data/snapshot.json")
+    data=json.loads(path.read_text())
+    today=datetime.now(TZ).date().isoformat()
+    if data.get("holdings_check",{}).get("day")==today:
+        print("Already checked today"); return
+    if os.environ.get("ENABLE_MONEYDJ")!="1":
+        print("Holdings source not enabled"); return
+    config={c["name"]:c["url"] for c in json.loads(Path("funds.json").read_text())}
+    dm=directory()
+    results=[]
+    for f in data["funds"]:
+        try:
+            hs,month=holdings(config[f["name"]])
+            if len(hs)!=10 or len({h["name"] for h in hs})!=10:
+                raise ValueError("Expected exactly ten holdings")
+            if month<f.get("month","") or month>today[:7]:
+                raise ValueError("Invalid holdings month")
+            for h in hs:
+                key=resolve(h["name"],dm)
+                if not key: raise ValueError("Unresolved stock: "+h["name"])
+                h["key"]=":".join(key)
+                h["code"]=key[1]
+            if len({h["key"] for h in hs})!=10: raise ValueError("Duplicate stock codes")
+            old=sorted((h["name"],h["weight"]) for h in f["holdings"])
+            new=sorted((h["name"],h["weight"]) for h in hs)
+            changed=old!=new or month!=f.get("month")
+            f.update(holdings=hs,month=month,holdings_source=config[f["name"]],weight=sum(h["weight"] for h in hs),warning=None)
+            results.append({"name":f["name"],"status":"changed" if changed else "unchanged"})
+        except Exception as e:
+            results.append({"name":f["name"],"status":"failed","reason":str(e)[:160]})
+            if isinstance(e,HTTPError) and e.response is not None and e.response.status_code in (401,403,429):
+                break
+        time.sleep(1)
+    data["holdings_check"]={"day":today,"checked_at":datetime.now(TZ).isoformat(),"results":results}
+    tmp=path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+    tmp.replace(path)
+    print(json.dumps(data["holdings_check"],ensure_ascii=False))
+
+if __name__=="__main__": main()
