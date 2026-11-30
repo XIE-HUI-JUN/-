@@ -15,49 +15,44 @@ jobs:
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
-      - name: Inspect public page rendering
+      - name: Inspect visible public page
         run: |
+          mkdir -p diagnostics
           python - <<'PY'
           from playwright.sync_api import sync_playwright
+          import re
           with sync_playwright() as p:
               browser=p.chromium.launch(headless=True)
-              page=browser.new_page(locale="zh-TW")
+              page=browser.new_page(locale="zh-TW",viewport={"width":1440,"height":1000})
               for market in (0,1):
-                  url=f"https://www.nstock.tw/market_index/contribute?type={market}"
                   try:
-                      response=page.goto(url,wait_until="domcontentloaded",timeout=45000)
+                      response=page.goto(f"https://www.nstock.tw/market_index/contribute?type={market}",wait_until="domcontentloaded",timeout=45000)
                       print("Market",market,"HTTP",response.status if response else None,flush=True)
                       if not response or response.status>=400:
                           continue
-                      page.wait_for_timeout(12000)
+                      page.wait_for_timeout(15000)
+                      body=page.locator("body").inner_text()
                       print("Title:",page.title(),flush=True)
-                      # Inspect only limited visible structure, not bulk quotes or private endpoints.
-                      result=page.evaluate("""() => {
-                        const targets=['2330','2303','2454','6488','5274'];
-                        const nodes=Array.from(document.querySelectorAll('body *'));
-                        return {
-                          visibleTextLength:document.body.innerText.length,
-                          targets:targets.map(code=>{
-                            const el=nodes.find(e=>e.children.length===0 && e.getClientRects().length && e.innerText?.trim()===code);
-                            return {code,found:!!el,ancestors:el?Array.from((function*(x){for(let i=0;x&&i<4;i++,x=x.parentElement)yield x})(el)).map(x=>({tag:x.tagName,cls:String(x.className).slice(0,120),children:x.children.length,textLength:x.innerText?.length||0,hasPercent:/%/.test(x.innerText||''),hasPrice:/[0-9]+[.,][0-9]+/.test(x.innerText||'')})):[]};
-                          }),
-                          timeLabelVisible:/更新時間|資料時間|報價時間/.test(document.body.innerText),
-                          visibleStockLinks:document.querySelectorAll('a[href*="stock"]').length
-                        };
-                      }""")
-                      print("Visible DOM diagnostic:",result,flush=True)
-
-                      print("Structure:",page.evaluate("""() => ({
-                        tables: document.querySelectorAll('table').length,
-                        rows: document.querySelectorAll('tr,[role=row]').length,
-                        headings: Array.from(document.querySelectorAll('th,[role=columnheader]')).slice(0,20).map(x=>x.innerText),
-                        loading: document.body.innerText.includes('載入中'),
-                        priceLabel: /成交價|股價|現價/.test(document.body.innerText),
-                        changeLabel: /漲跌幅|漲幅/.test(document.body.innerText),
-                        timeLabel: /更新時間|資料時間|報價時間/.test(document.body.innerText),
-                        codeLikeRows: Array.from(document.querySelectorAll('tr,[role=row]')).filter(x=>/\\b[0-9]{4,6}\\b/.test(x.innerText)).length
-                      })"""),flush=True)
+                      print("Visible text length:",len(body),flush=True)
+                      for target in ("台積電","2330","聯電","2303","聯發科","2454","環球晶","6488","信驊","5274"):
+                          print("Visible target",target,target in body,flush=True)
+                      lines=[x.strip() for x in body.splitlines() if x.strip()]
+                      labels=[(i,x) for i,x in enumerate(lines) if re.search("成交價|漲跌幅|更新時間|資料時間|貢獻|載入中|無資料|登入|錯誤",x)]
+                      print("Visible labels (limited):",labels[:20],flush=True)
+                      for i,x in labels[:3]:
+                          print("Visible label context:",repr(lines[max(0,i-2):i+5])[:350],flush=True)
+                      print("Visible links:",page.locator("a:visible").count(),flush=True)
+                      page.screenshot(path=f"diagnostics/market-{market}.png",full_page=False)
+                      print("Viewport screenshot saved",market,flush=True)
                   except Exception as e:
-                      print("Browser inspection failed:",type(e).__name__,str(e)[:250],flush=True)
+                      print("Inspection failed:",type(e).__name__,str(e)[:250],flush=True)
               browser.close()
           PY
+      - name: Save diagnostic screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nstock-visible-page-diagnostic
+          path: diagnostics/*.png
+          retention-days: 1
+          if-no-files-found: warn
