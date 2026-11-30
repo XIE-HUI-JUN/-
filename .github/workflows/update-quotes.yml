@@ -1,0 +1,124 @@
+name: Update fund quotes
+on:
+  schedule:
+    - cron: '5,35 1-5 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Verify safely, or update authorized real quotes'
+        type: choice
+        options:
+          - verify
+          - update
+        default: verify
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'data/snapshot.json'
+permissions:
+  contents: read
+concurrency:
+  group: fund-quotes-pages
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'verify'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check Python and frontend syntax without contacting quote sources
+        run: |
+          python -m py_compile publish_quotes.py incremental_quotes.py
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          s=Path('index.html').read_text()
+          script=re.search(r'<script>(.*?)</script>',s,re.S).group(1)
+          Path('/tmp/fund-dashboard.js').write_text(script)
+          funds=json.loads(Path('data/snapshot.json').read_text())['funds']
+          print('Fund count',len(funds),'unique holdings',len({h['name'] for f in funds for h in f['holdings']}))
+          PY
+          node --check /tmp/fund-dashboard.js
+      - name: Verify quote merge with synthetic values
+        run: |
+          python - <<'PY'
+          from incremental_quotes import merge,view,write_atomic,TZ
+          from datetime import datetime,timedelta
+          from tempfile import TemporaryDirectory
+          from pathlib import Path
+          import json
+          now=datetime.now(TZ)
+          key='test:1'
+          q={'timestamp':now.isoformat(),'price':101,'previous_close':100,'source':'fixture','time_kind':'page_update'}
+          store=merge({}, {key:q}, now)
+          store=merge(store, {key:{**q,'price':999}}, now)
+          assert store['quotes'][key]['price']==101
+          with TemporaryDirectory() as d:
+              p=Path(d)/'quotes.json'
+              write_atomic(p,store)
+              assert json.loads(p.read_text())==store
+          f=[{'name':'test','holdings':[{'key':key,'weight':10},{'key':'test:2','weight':5}]}]
+          v=view(f,store,now)[0]
+          assert abs(v['contribution']-.1)<1e-9 and v['holdings'][1]['contribution'] is None
+          assert view(f,store,now+timedelta(seconds=121))[0]['fresh_coverage']==0
+          print('PASS: syntax, persistence, stale data and missing quote handling; no publication')
+          PY
+  prepare:
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name != 'workflow_dispatch' || inputs.mode == 'update')
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        if: github.event_name != 'push'
+        with:
+          python-version: '3.12'
+      - name: Install quote dependencies
+        if: github.event_name != 'push'
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Collect authorized quotes
+        if: github.event_name != 'push'
+        env:
+          ENABLE_QUOTE_PUBLICATION: '1'
+        run: python publish_quotes.py
+      - name: Persist quote file for next run
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/quotes.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update authorized quote snapshot"
+            git push origin HEAD:main
+          fi
+      - name: Prepare static site
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp data/snapshot.json _site/data/
+          if test -f data/quotes.json; then cp data/quotes.json _site/data/; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - name: Deploy site
+        uses: actions/deploy-pages@v4
