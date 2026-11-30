@@ -8,65 +8,51 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install dependencies
+      - name: Install Playwright
         run: |
-          pip install -r requirements.txt
           pip install playwright
           python -m playwright install --with-deps chromium
-      - name: Compare visible ranking with all current fund holdings
+      - name: Validate individual public quote pages
         run: |
           python - <<'PY'
-          import json,re
+          import re
           from datetime import datetime
+          from zoneinfo import ZoneInfo
           from playwright.sync_api import sync_playwright
-          from refresh import directory,resolve,TZ,normalize
-          funds=json.load(open("data/snapshot.json"))["funds"]
-          dm=directory()
-          names=sorted({h["name"] for f in funds for h in f["holdings"]})
-          keys={name:resolve(name,dm) for name in names}
-          print("Fund count",len(funds),"holdings rows",sum(len(f["holdings"]) for f in funds),"unique names",len(names),flush=True)
-          print("Unresolved names",[n for n in names if not keys[n]],flush=True)
-          found=set()
+          tz=ZoneInfo("Asia/Taipei")
+          samples={"8046":"南電","5483":"中美晶","5347":"世界"}
+          ok=0
           with sync_playwright() as p:
               browser=p.chromium.launch(headless=True)
-              page=browser.new_page(locale="zh-TW",viewport={"width":1440,"height":1000})
-              for market,market_key in ((0,"tse"),(1,"otc")):
-                  response=page.goto(f"https://www.nstock.tw/market_index/contribute?type={market}",wait_until="domcontentloaded",timeout=45000)
-                  print("Market",market,"HTTP",response.status if response else None,flush=True)
-                  if not response or response.status>=400:
-                      continue
-                  page.wait_for_timeout(15000)
-                  lines=[x.strip() for x in page.locator("body").inner_text().splitlines() if x.strip()]
-                  start=next((i for i,x in enumerate(lines) if "指數貢獻排行" in x),None)
-                  end=next((i for i,x in enumerate(lines) if start is not None and i>start and "更新時間" in x),None)
-                  if start is None or end is None:
-                      print("Ranking boundaries not verified",flush=True)
-                      continue
-                  section=lines[start:end]
-                  print("Page time",lines[end],"Observed",datetime.now(TZ).isoformat(),flush=True)
-                  print("Ranking header",repr(section[:22]),flush=True)
-                  for name,key in keys.items():
-                      if not key or key[0]!=market_key: continue
-                      code=key[1]
-                      matches=[i for i,x in enumerate(section) if re.search(r"(?<!\d)"+re.escape(code)+r"(?!\d)",x) and normalize(name) in normalize(" ".join(section[max(0,i-2):i+3]))]
-                      if len(matches)==1:
-                          found.add(name)
-                          if code in {"2330","2303","2454","6488","5274"}:
-                              i=matches[0]
-                              print("Limited sample row",code,repr(section[max(0,i-2):i+8])[:350],flush=True)
-                  print("Pagination labels",page.evaluate("""() => Array.from(document.querySelectorAll('button,a,[role=button]')).filter(e=>e.getClientRects().length && /下一頁|上一頁|全部|載入更多|顯示更多/.test(e.innerText||e.getAttribute('aria-label')||'')).slice(0,10).map(e=>(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,40))"""),flush=True)
+              page=browser.new_page(locale="zh-TW")
+              for code,name in samples.items():
+                  try:
+                      response=page.goto(f"https://www.nstock.tw/{code}",wait_until="domcontentloaded",timeout=45000)
+                      print("Sample",code,"HTTP",response.status if response else None,flush=True)
+                      if not response or response.status>=400: continue
+                      page.wait_for_timeout(15000)
+                      lines=[s.strip() for s in page.locator("body").inner_text().splitlines() if s.strip()]
+                      start=next((i for i,s in enumerate(lines) if name in s and re.search(r"(?<!\d)"+code+r"(?!\d)",s)),None)
+                      if start is None:
+                          print("Identity missing",code,flush=True);continue
+                      area=lines[start:start+40]
+                      # Only a bounded diagnostic sample, no bulk collection or publication.
+                      stamp=re.search(r"更新時間\s*[：:]?\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})"," ".join(area))
+                      age=None
+                      if stamp:
+                          t=datetime.strptime(stamp.group(1),"%Y-%m-%d %H:%M:%S").replace(tzinfo=tz)
+                          age=int((datetime.now(tz)-t).total_seconds())
+                      has_pct=any(re.search(r"[+-]?\d+(?:\.\d+)?\s*%",s) for s in area)
+                      has_prev=any("昨收" in s for s in area)
+                      print("Sample visible quote area",code,repr(area[:30])[:650],flush=True)
+                      print("Sample result",code,"identity",True,"percent",has_pct,"previous close label",has_prev,"timestamp",stamp.group(1) if stamp else None,"age seconds",age,flush=True)
+                      if has_pct and has_prev and age is not None and 0<=age<=120: ok+=1
+                  except Exception as e:
+                      print("Sample failed",code,type(e).__name__,str(e)[:200],flush=True)
               browser.close()
-          print("Visible identity coverage",len(found),"/",len(names),flush=True)
-          print("Missing visible identities",sorted(set(names)-found),flush=True)
-          for f in funds:
-              hs=f["holdings"]
-              count=sum(h["name"] in found for h in hs)
-              total=sum(h["weight"] for h in hs)
-              weight=sum(h["weight"] for h in hs if h["name"] in found)
-              print("Fund identity coverage",f["name"],count,"/",len(hs),"weight coverage",round(100*weight/total,2) if total else None,flush=True)
-          print("Identity coverage only; sample price mapping and individual timestamps not yet validated. No production data written.",flush=True)
+          print("Fresh sample diagnostics",ok,"/",len(samples),flush=True)
+          print("Diagnostic only; numeric reconciliation and data rights still pending. No production write.",flush=True)
           PY
