@@ -99,6 +99,36 @@ def quote_sample(keys):
                     out[(q.get("ex"),q.get("c"))]={"price":price,"change":(price/prev-1)*100,"quote_time":q["d"]+" "+str(q.get("t","")),"source":"TWSE MIS","previous_close":prev}
         except Exception as e: print("MIS API request failed:",type(e).__name__,str(e)[:350])
     return out
+def yahoo_quotes(keys):
+    out={}
+    for market,code in keys:
+        ticker=code+(".TW" if market=="tse" else ".TWO")
+        try:
+            r=S.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",params={"range":"5d","interval":"1m","includePrePost":"false"},timeout=8,headers={"User-Agent":"Mozilla/5.0"})
+            r.raise_for_status()
+            data=r.json()["chart"]["result"][0]
+            meta=data["meta"]
+            now=datetime.now(TZ)
+            stamp=datetime.fromtimestamp(int(meta["regularMarketTime"]),TZ)
+            price=number(meta.get("regularMarketPrice"))
+            prev=number(meta.get("chartPreviousClose"))
+            # For a multi-day intraday chart, chartPreviousClose can refer to
+            # the first chart day; use the latest preceding session's close.
+            series=data["indicators"]["quote"][0]["close"]
+            points=[(datetime.fromtimestamp(t,TZ),number(v)) for t,v in zip(data["timestamp"],series)]
+            prior=[(t,v) for t,v in points if t.date()<now.date() and v is not None and v>0]
+            prev=max(prior,key=lambda x:x[0])[1] if prior else None
+            if meta.get("symbol")!=ticker or stamp.date()!=now.date() or stamp>now or not price or price<=0 or not prev or prev<=0:
+                print("Yahoo rejected",ticker,"date",stamp.isoformat(),"price",price,"prior",prev,flush=True)
+                continue
+            age=int((now-stamp).total_seconds())
+            out[(market,code)]={"price":price,"previous_close":prev,"change":(price/prev-1)*100,"quote_time":stamp.strftime("%Y%m%d %H:%M:%S"),"source":"Yahoo Finance"}
+            print("Yahoo valid",ticker,"time",stamp.isoformat(),"age_seconds",age,"price",price,"previous_close",prev,flush=True)
+        except Exception as e:
+            print("Yahoo unavailable",ticker,type(e).__name__,str(e)[:180],flush=True)
+        time.sleep(0.2)
+    return out
+
 def quotes(keys):
     # Bounded sampling; never substitute order-book prices for trades.
     out={}
@@ -158,7 +188,13 @@ def main():
     dm=directory()
     keys=sorted({key for f in funds for h in f.get("holdings",[]) if (key:=resolve(h["name"],dm)) is not None})
     print("Unresolved names:", sorted({h["name"] for f in funds for h in f.get("holdings",[]) if resolve(h["name"],dm) is None}))
-    q=quotes(keys)
+    if args.pilot:
+        q=yahoo_quotes(keys)
+        print("Yahoo coverage:",len(q),"/",len(keys),flush=True)
+        missing=[key for key in keys if key not in q]
+        if missing: q.update(quotes(missing))
+    else:
+        q=quotes(keys)
     print("Validated quotes:",len(q),"/",len(keys))
     data={"generated_at":datetime.now(TZ).isoformat(timespec="seconds"),"funds":[summarize(f,dm,q) for f in funds]}
     if args.pilot:
