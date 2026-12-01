@@ -27,7 +27,7 @@ concurrency:
 jobs:
   verify:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'verify'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -72,7 +72,7 @@ jobs:
           PY
   prepare:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'deploy_ui' || inputs.mode == 'check_holdings')) || (vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions:
       contents: write
@@ -134,7 +134,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-1.56.0
+          key: playwright-ubuntu24.04-${{ runner.arch }}-1.56.0
       - name: Install Chromium when not cached
         if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update')) && steps.browser-cache.outputs.cache-hit != 'true'
         run: python -m playwright install chromium
@@ -169,7 +169,7 @@ jobs:
           path: _site
   deploy:
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
