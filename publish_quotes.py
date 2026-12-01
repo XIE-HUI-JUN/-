@@ -10,6 +10,12 @@ funds=json.load(open("data/snapshot.json"))["funds"]
 names=sorted({h["name"] for f in funds for h in f["holdings"]})
 dm=directory()
 keys={n:resolve(n,dm) for n in names}
+# Prioritize missing stocks from the current session without skipping other stocks.
+previous_path=Path("data/quotes.json")
+previous=json.loads(previous_path.read_text()) if previous_path.exists() else {}
+if previous.get("session_date")==datetime.now(TZ).date().isoformat():
+    previous_quotes=previous.get("quotes",{})
+    names.sort(key=lambda n: (bool(keys[n] and ":".join(keys[n]) in previous_quotes),n))
 print("Funds",len(funds),"unique names",len(names),"unresolved",[n for n in names if not keys[n]],flush=True)
 num=r"[+-]?\d[\d,]*(?:\.\d+)?"
 quote_pattern=re.compile(r"^("+num+r")\s+("+num+r")\s*\(\s*("+num+r")\s*%\s*\)$")
@@ -66,7 +72,9 @@ async def check(context,name,key):
         now=datetime.now(TZ)
         age=int((now-t).total_seconds())
         if t.date()!=now.date() or age<0: raise ValueError("not same-day or future timestamp")
-        if abs(price-prev-delta)>0.011 or abs((price/prev-1)*100-pct)>0.011: raise ValueError("arithmetic mismatch")
+        if abs(price-prev-delta)>0.011 or abs((price/prev-1)*100-pct)>0.011:
+            print("Arithmetic mismatch",code,name,"price",price,"previous_close",prev,"display_delta",delta,"display_pct",pct,"computed_delta",round(price-prev,6),"computed_pct",round((price/prev-1)*100,6),"page_timestamp",t.isoformat(),"raw_row",repr(matches[0].group(0)),flush=True)
+            raise ValueError("arithmetic mismatch")
         prior=records.get(name)
         if prior and (t<=prior["stamp"] or abs(prior["prev"]-prev)>0.011): return
         records[name]={"stamp":t,"source":"nStock","prev":prev,"price":price}
