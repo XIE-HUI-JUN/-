@@ -1459,5 +1459,101 @@
       "month": "2026-10",
       "holdings_source": "https://newfund.tw.dbs.com/mobile/a4.aspx?a=ACIC06"
     }
-  ]
+  ],
+  "holdings_check": {
+    "day": "2026-12-01",
+    "checked_at": "2026-12-01T09:34:39.932002+08:00",
+    "results": [
+      {
+        "name": "元大店頭",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "元大台灣高股息優質龍頭",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "新光大三通",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "安聯台灣大壩",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "安聯台灣科技",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "安聯台灣智慧",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "富邦首選",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "富邦上選",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "富邦新台商",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "野村優質",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "瀚亞高科技",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "統一全天候",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "統一奔騰",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "統一黑馬",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "野村鴻運",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "野村成長",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "野村高科技",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      },
+      {
+        "name": "野村e科技",
+        "status": "failed",
+        "reason": "持股表格未能唯一辨識，保留舊資料"
+      }
+    ]
+  }
 }
