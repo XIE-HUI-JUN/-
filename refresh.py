@@ -54,32 +54,49 @@ def holdings(url):
     return parse_holdings(soup)
 
 def parse_holdings(soup):
+    # Match dates specific to individual holdings, not industry/asset charts.
+    date_pattern=re.compile(r"(?:資料月份|持股月份|持股日期|持股明細\s*[（(]\s*資料日期)\s*[:：]?\s*(20\d{2})[年/.-](\d{1,2})(?!\d)")
+    name_headers={"股票名稱","持股名稱","投資標的","個股名稱"}
+    weight_headers={"比例","比例%","持股比重","持股比例","投資比例","權重","占淨值","佔淨值"}
+    def header(v):
+        return re.sub(r"[\s()（）]","",v)
     candidates=[]
     for table in soup.find_all("table"):
-        rows=[[c.get_text(" ",strip=True) for c in tr.find_all(["td","th"],recursive=False)] for tr in table.find_all("tr")]
+        rows=[[c.get_text(" ",strip=True) for c in tr.find_all(["td","th"],recursive=False)] for tr in table.find_all("tr") if tr.find_parent("table")==table]
         for i,row in enumerate(rows):
-            ni=next((j for j,c in enumerate(row) if any(k in c for k in ("股票名稱","持股名稱","投資標的","個股名稱"))),None)
-            wi=next((j for j,c in enumerate(row) if any(k in c for k in ("持股比重","持股比例","投資比例","權重","占淨值","佔淨值"))),None)
-            if ni is None or wi is None: continue
-            found=[]
+            cols=[header(c) for c in row]
+            ns=[j for j,c in enumerate(cols) if c in name_headers]
+            ws=[j for j,c in enumerate(cols) if c in weight_headers]
+            if not ns or len(ns)!=len(ws): continue
+            pairs=list(zip(ns,ws))
+            if not all(n<w and (k+1==len(ns) or w<ns[k+1]) for k,(n,w) in enumerate(pairs)): continue
+            found={}
+            invalid=False
             for vals in rows[i+1:]:
-                if len(vals)<=max(ni,wi):
-                    if found: break
-                    continue
-                w=number(vals[wi]); name=vals[ni].strip()
-                if any(k in name for k in ("合計","總計")): break
-                if not name or w is None or not 0<w<=100:
-                    if found: raise ValueError("持股列格式異常，保留舊資料")
-                    continue
-                found.append({"name":name,"weight":w})
-            if found and len({h["name"] for h in found})==len(found) and sum(h["weight"] for h in found)<=100.01: candidates.append(found)
-    if len(candidates)!=1: raise ValueError("持股表格未能唯一辨識，保留舊資料")
-    # Require an explicit as-of date near the holdings section; never guess from current date.
-    text=soup.get_text(" ",strip=True)
-    dates=re.findall(r"(?:持股日期|資料日期|持股月份|資料月份)\s*[:：]?\s*(20\d{2})[年/.-](\d{1,2})",text)
+                if not vals or all(not v for v in vals): continue
+                if len(vals)<=max(ns+ws):
+                    if len(vals)==1 and re.match(r"^(?:自\s*\d+年|註[：:]|備註|合計|總計)",vals[0]): break
+                    invalid=True;break
+                for n,w in pairs:
+                    name=vals[n].strip()
+                    value=vals[w].strip()
+                    if not name and not value: continue
+                    if name in ("合計","總計"): continue
+                    weight=number(value)
+                    if not name or weight is None or not 0<weight<=100 or name in found:
+                        invalid=True;break
+                    found[name]=weight
+                if invalid: break
+            if not invalid and found and sum(found.values())<=100.01:
+                candidates.append(found)
+    # Desktop and mobile copies must agree, not merely be merged arbitrarily.
+    unique={tuple(sorted(c.items())) for c in candidates}
+    if len(unique)!=1: raise ValueError("持股表格未能唯一辨識，保留舊資料")
+    dates=date_pattern.findall(soup.get_text(" ",strip=True))
     months={f"{y}-{int(m):02d}" for y,m in dates if 1<=int(m)<=12}
     if len(months)!=1: raise ValueError("無法確認持股月份，保留舊資料")
-    return candidates[0],months.pop()
+    data=dict(next(iter(unique)))
+    return [{"name":n,"weight":w} for n,w in sorted(data.items(),key=lambda p:-p[1])],months.pop()
 def quote_sample(keys):
     out={}
     today=datetime.now(TZ).strftime("%Y%m%d")
