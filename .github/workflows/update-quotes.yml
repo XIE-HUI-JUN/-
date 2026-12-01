@@ -140,7 +140,18 @@ jobs:
         run: python -m playwright install chromium
       - name: Install required Chromium system libraries
         if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
-        run: python -m playwright install-deps chromium
+        run: |
+          if python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              browser.close()
+          PY
+          then
+            echo "Chromium launch verified; no system package installation needed"
+          else
+            python -m playwright install-deps chromium
+          fi
       - name: Collect authorized quotes
         if: steps.close.outputs.complete != 'true' && vars.ENABLE_QUOTE_PUBLICATION == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'update'))
         env:
