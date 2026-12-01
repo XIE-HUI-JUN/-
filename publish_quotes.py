@@ -72,7 +72,14 @@ async def check(context,name,key):
         now=datetime.now(TZ)
         age=int((now-t).total_seconds())
         if t.date()!=now.date() or age<0: raise ValueError("not same-day or future timestamp")
-        if abs(price-prev-delta)>0.011 or abs((price/prev-1)*100-pct)>0.011:
+        # nStock sometimes renders the direction as an icon/color, leaving an unsigned amount.
+        raw_delta=matches[0].group(2)
+        computed_delta=price-prev
+        computed_pct=(price/prev-1)*100
+        # Explicit signs must agree. Unsigned amounts are checked by magnitude,
+        # while the signed percent independently confirms the direction.
+        delta_error=abs(computed_delta-delta) if raw_delta.startswith(("+","-")) else abs(abs(computed_delta)-abs(delta))
+        if delta_error>0.011 or abs(computed_pct-pct)>0.011:
             print("Arithmetic mismatch",code,name,"price",price,"previous_close",prev,"display_delta",delta,"display_pct",pct,"computed_delta",round(price-prev,6),"computed_pct",round((price/prev-1)*100,6),"page_timestamp",t.isoformat(),"raw_row",repr(matches[0].group(0)),flush=True)
             raise ValueError("arithmetic mismatch")
         prior=records.get(name)
